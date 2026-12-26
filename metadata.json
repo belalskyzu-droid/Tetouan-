@@ -1,0 +1,8 @@
+{
+  "name": "Remix Tetouan Tourism",
+  "description": "Multilingual smart tourism guide for Tetouan, Morocco with Andalusian heritage discovery, Medina guide, interactive GPS map, offline packs, favorites, and admin tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

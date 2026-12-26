@@ -1,0 +1,334 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'belalskyzuff@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function optString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidAdminRole(data) {
+      return data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredLanguage is string && data.preferredLanguage.size() >= 2 && data.preferredLanguage.size() <= 10 &&
+             optString(data, 'email', 160) &&
+             optString(data, 'photoUrl', 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFavorite(data, placeId) {
+      return data.placeId == placeId &&
+             isValidId(data.placeId) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPlaceCategory(cat) {
+      return cat in ['ATTRACTIONS', 'MEDINA', 'HOTELS', 'RESTAURANTS', 'MOSQUES', 'CHURCHES', 'SHRINES', 'BEACHES', 'HAMMAMS', 'GYMS', 'PARKS', 'KIDS_PLAY', 'SOUKS', 'MALLS', 'HEALTH', 'TRANSPORT', 'ATMS'];
+    }
+
+    function isValidPlace(data) {
+      return data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 140 &&
+             data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 140 &&
+             optString(data, 'nameFr', 140) &&
+             optString(data, 'nameEs', 140) &&
+             optString(data, 'nameDe', 140) &&
+             optString(data, 'nameIt', 140) &&
+             data.descriptionAr is string && data.descriptionAr.size() >= 1 && data.descriptionAr.size() <= 2000 &&
+             data.descriptionEn is string && data.descriptionEn.size() >= 1 && data.descriptionEn.size() <= 2000 &&
+             optString(data, 'descriptionFr', 2000) &&
+             optString(data, 'descriptionEs', 2000) &&
+             optString(data, 'descriptionDe', 2000) &&
+             optString(data, 'descriptionIt', 2000) &&
+             optString(data, 'historyAr', 3000) &&
+             optString(data, 'historyEn', 3000) &&
+             isValidPlaceCategory(data.category) &&
+             data.medina is bool &&
+             data.latitude is number && data.latitude >= 35.1 && data.latitude <= 36.0 &&
+             data.longitude is number && data.longitude >= -5.8 && data.longitude <= -4.6 &&
+             optString(data, 'imageUrl', 600) &&
+             optString(data, 'localImageKey', 80) &&
+             optString(data, 'phone', 40) &&
+             optString(data, 'openingHours', 160) &&
+             optString(data, 'address', 240) &&
+             data.featured is bool &&
+             data.sponsoredTier in ['NONE', 'PARTNER', 'FEATURED'] &&
+             data.verified is bool &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data, reviewId) {
+      return isValidId(data.placeId) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             reviewId == data.placeId + '_' + data.userId &&
+             data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 1000 &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategoryConfig(data) {
+      return data.key is string && data.key.size() >= 1 && data.key.size() <= 40 &&
+             data.labelAr is string && data.labelAr.size() >= 1 && data.labelAr.size() <= 80 &&
+             data.labelEn is string && data.labelEn.size() >= 1 && data.labelEn.size() <= 80 &&
+             optString(data, 'labelFr', 80) &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLanguageConfig(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 10 &&
+             data.nativeName is string && data.nativeName.size() >= 1 && data.nativeName.size() <= 60 &&
+             data.rtl is bool &&
+             data.enabled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPartnerPlan(data) {
+      return data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 100 &&
+             data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 100 &&
+             data.priceLabel is string && data.priceLabel.size() >= 1 && data.priceLabel.size() <= 60 &&
+             data.tier is string && data.tier.size() >= 1 && data.tier.size() <= 40 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppRating(data, userId) {
+      return data.userId == userId &&
+             data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             optString(data, 'comment', 600) &&
+             optString(data, 'appVersion', 20) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVisitorRecord(data, userId) {
+      return data.userId == userId &&
+             data.visitCount is int && data.visitCount >= 1 &&
+             isValidTimestamp(data.firstVisitAt) &&
+             isValidTimestamp(data.lastVisitAt);
+    }
+
+    // --- COLLECTIONS ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminUid) && isAdmin() && isValidAdminRole(incoming()) &&
+                               incoming().keys().hasAll(['grantedBy', 'createdAt']) &&
+                               incoming().keys().hasOnly(['grantedBy', 'createdAt']);
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin()) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'preferredLanguage', 'updatedAt']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /favorites/{placeId} {
+        allow get: if isValidId(userId) && isValidId(placeId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(placeId) && isOwner(userId) &&
+                         incoming().keys().hasAll(['placeId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['placeId', 'createdAt']) &&
+                         isValidFavorite(incoming(), placeId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(placeId) && isOwner(userId);
+      }
+    }
+
+    match /places/{placeId} {
+      allow get: if isValidId(placeId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isValidId(placeId) && isAdmin() &&
+                       incoming().keys().hasAll(['nameAr', 'nameEn', 'descriptionAr', 'descriptionEn', 'category', 'medina', 'latitude', 'longitude', 'featured', 'sponsoredTier', 'verified', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['nameAr', 'nameFr', 'nameEn', 'nameEs', 'nameDe', 'nameIt', 'descriptionAr', 'descriptionFr', 'descriptionEn', 'descriptionEs', 'descriptionDe', 'descriptionIt', 'historyAr', 'historyEn', 'category', 'medina', 'latitude', 'longitude', 'imageUrl', 'localImageKey', 'phone', 'openingHours', 'address', 'featured', 'sponsoredTier', 'verified', 'published', 'createdAt', 'updatedAt']) &&
+                       isValidPlace(incoming());
+      allow update: if isValidId(placeId) && isAdmin() &&
+                       isValidPlace(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['nameAr', 'nameFr', 'nameEn', 'nameEs', 'nameDe', 'nameIt', 'descriptionAr', 'descriptionFr', 'descriptionEn', 'descriptionEs', 'descriptionDe', 'descriptionIt', 'historyAr', 'historyEn', 'category', 'medina', 'latitude', 'longitude', 'imageUrl', 'localImageKey', 'phone', 'openingHours', 'address', 'featured', 'sponsoredTier', 'verified', 'published', 'updatedAt']);
+      allow delete: if isValidId(placeId) && isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isSignedIn() && (existing().published == true || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reviewId) && isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().published == true &&
+                       incoming().keys().hasAll(['placeId', 'userId', 'userDisplayName', 'rating', 'comment', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['placeId', 'userId', 'userDisplayName', 'rating', 'comment', 'published', 'createdAt', 'updatedAt']) &&
+                       isValidReview(incoming(), reviewId);
+      allow update: if isValidId(reviewId) && isSignedIn() &&
+                       isValidReview(incoming(), reviewId) &&
+                       incoming().placeId == existing().placeId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'published', 'userDisplayName', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'userDisplayName', 'updatedAt']))
+                       );
+      allow delete: if isValidId(reviewId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isValidId(categoryId) && isAdmin() &&
+                       incoming().keys().hasAll(['key', 'labelAr', 'labelEn', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['key', 'labelAr', 'labelFr', 'labelEn', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidCategoryConfig(incoming());
+      allow update: if isValidId(categoryId) && isAdmin() &&
+                       isValidCategoryConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['key', 'labelAr', 'labelFr', 'labelEn', 'sortOrder', 'active', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /languages/{langCode} {
+      allow get: if isValidId(langCode) && isSignedIn() && (existing().enabled == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.enabled == true || isAdmin());
+      allow create: if isValidId(langCode) && isAdmin() &&
+                       incoming().keys().hasAll(['code', 'nativeName', 'rtl', 'enabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'nativeName', 'rtl', 'enabled', 'createdAt', 'updatedAt']) &&
+                       isValidLanguageConfig(incoming());
+      allow update: if isValidId(langCode) && isAdmin() &&
+                       isValidLanguageConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['code', 'nativeName', 'rtl', 'enabled', 'updatedAt']);
+      allow delete: if isValidId(langCode) && isAdmin();
+    }
+
+    match /partner_plans/{planId} {
+      allow get: if isValidId(planId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isValidId(planId) && isAdmin() &&
+                       incoming().keys().hasAll(['titleEn', 'titleAr', 'priceLabel', 'tier', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['titleEn', 'titleAr', 'priceLabel', 'tier', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidPartnerPlan(incoming());
+      allow update: if isValidId(planId) && isAdmin() &&
+                       isValidPartnerPlan(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['titleEn', 'titleAr', 'priceLabel', 'tier', 'active', 'updatedAt']);
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /app_ratings/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'userDisplayName', 'rating', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userDisplayName', 'rating', 'comment', 'appVersion', 'createdAt', 'updatedAt']) &&
+                       isValidAppRating(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) &&
+                       isValidAppRating(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['userDisplayName', 'rating', 'comment', 'appVersion', 'updatedAt']);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /visitors/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'visitCount', 'firstVisitAt', 'lastVisitAt']) &&
+                       incoming().keys().hasOnly(['userId', 'visitCount', 'firstVisitAt', 'lastVisitAt']) &&
+                       incoming().visitCount == 1 &&
+                       isValidVisitorRecord(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) &&
+                       isValidVisitorRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().firstVisitAt == existing().firstVisitAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['visitCount', 'lastVisitAt']) &&
+                       incoming().visitCount == existing().visitCount + 1;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /app_stats/{statsDocId} {
+      allow get: if statsDocId == 'public' && isSignedIn();
+      allow list: if false;
+      allow create: if statsDocId == 'public' && isSignedIn() &&
+                       incoming().keys().hasAll(['totalVisits', 'uniqueVisitors', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['totalVisits', 'uniqueVisitors', 'updatedAt']) &&
+                       incoming().totalVisits == 1 &&
+                       incoming().uniqueVisitors == 1 &&
+                       !exists(/databases/$(database)/documents/visitors/$(request.auth.uid)) &&
+                       existsAfter(/databases/$(database)/documents/visitors/$(request.auth.uid)) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if statsDocId == 'public' && isSignedIn() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['totalVisits', 'uniqueVisitors', 'updatedAt']) &&
+                       incoming().totalVisits is int &&
+                       incoming().uniqueVisitors is int &&
+                       incoming().totalVisits == existing().totalVisits + 1 &&
+                       (
+                         incoming().uniqueVisitors == existing().uniqueVisitors ||
+                         (
+                           incoming().uniqueVisitors == existing().uniqueVisitors + 1 &&
+                           !exists(/databases/$(database)/documents/visitors/$(request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/visitors/$(request.auth.uid))
+                         )
+                       ) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if false;
+    }
+  }
+}

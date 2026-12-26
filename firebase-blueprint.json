@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Marker document granting admin management privileges to a user UID.",
+      "type": "object",
+      "properties": {
+        "grantedBy": { "type": "string", "description": "UID or email of granter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when granted." }
+      },
+      "required": ["grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII isolated per owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address from Google Sign-In." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "preferredLanguage": { "type": "string", "description": "ISO language code (ar, fr, en, es, de, it)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp() on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp() on update." }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "FavoritePlace": {
+      "title": "FavoritePlace",
+      "description": "Reference to a favorited tourist place inside the owner's subcollection.",
+      "type": "object",
+      "properties": {
+        "placeId": { "type": "string", "description": "ID of the saved place." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp() on create." }
+      },
+      "required": ["placeId", "createdAt"]
+    },
+    "Place": {
+      "title": "Place",
+      "description": "Verified Tetouan tourism place or Old Medina landmark.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string" },
+        "nameFr": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nameEs": { "type": "string" },
+        "nameDe": { "type": "string" },
+        "nameIt": { "type": "string" },
+        "descriptionAr": { "type": "string" },
+        "descriptionFr": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "descriptionEs": { "type": "string" },
+        "descriptionDe": { "type": "string" },
+        "descriptionIt": { "type": "string" },
+        "historyAr": { "type": "string" },
+        "historyEn": { "type": "string" },
+        "category": { "type": "string", "enum": ["ATTRACTIONS", "MEDINA", "HOTELS", "RESTAURANTS", "MOSQUES", "CHURCHES", "SHRINES", "BEACHES", "HAMMAMS", "GYMS", "PARKS", "KIDS_PLAY", "SOUKS", "MALLS", "HEALTH", "TRANSPORT", "ATMS"] },
+        "medina": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "localImageKey": { "type": "string" },
+        "phone": { "type": "string" },
+        "openingHours": { "type": "string" },
+        "address": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "sponsoredTier": { "type": "string", "enum": ["NONE", "PARTNER", "FEATURED"] },
+        "verified": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameAr", "nameEn", "descriptionAr", "descriptionEn", "category", "medina", "latitude", "longitude", "featured", "sponsoredTier", "verified", "published", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User-authored star rating and comment for a hotel, restaurant, or attraction.",
+      "type": "object",
+      "properties": {
+        "placeId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userDisplayName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["placeId", "userId", "userDisplayName", "rating", "comment", "published", "createdAt", "updatedAt"]
+    },
+    "CategoryConfig": {
+      "title": "CategoryConfig",
+      "description": "Admin-managed tourism category configuration.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "labelAr": { "type": "string" },
+        "labelFr": { "type": "string" },
+        "labelEn": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "labelAr", "labelEn", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "LanguageConfig": {
+      "title": "LanguageConfig",
+      "description": "Admin-managed supported language configuration.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "nativeName": { "type": "string" },
+        "rtl": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "nativeName", "rtl", "enabled", "createdAt", "updatedAt"]
+    },
+    "PartnerPlan": {
+      "title": "PartnerPlan",
+      "description": "Direct business listing and sponsorship tier (no third-party ad SDKs).",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string" },
+        "titleAr": { "type": "string" },
+        "priceLabel": { "type": "string" },
+        "tier": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleEn", "titleAr", "priceLabel", "tier", "active", "createdAt", "updatedAt"]
+    },
+    "AppRating": {
+      "title": "AppRating",
+      "description": "User rating and optional feedback for the Tetouan Tourism app itself (one doc per user UID).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userDisplayName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "appVersion": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userDisplayName", "rating", "createdAt", "updatedAt"]
+    },
+    "VisitorRecord": {
+      "title": "VisitorRecord",
+      "description": "Per-user visit counter tracking first visit, last visit, and total visits for that UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "visitCount": { "type": "integer" },
+        "firstVisitAt": { "type": "string", "format": "date-time" },
+        "lastVisitAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "visitCount", "firstVisitAt", "lastVisitAt"]
+    },
+    "AppStats": {
+      "title": "AppStats",
+      "description": "Public aggregate counters for total app visits and unique visitors.",
+      "type": "object",
+      "properties": {
+        "totalVisits": { "type": "integer" },
+        "uniqueVisitors": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalVisits", "uniqueVisitors", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin authorization lookup documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated by owner UID."
+    },
+    "/users/{userId}/favorites/{placeId}": {
+      "schema": { "$ref": "#/entities/FavoritePlace" },
+      "description": "Saved favorite places per user."
+    },
+    "/places/{placeId}": {
+      "schema": { "$ref": "#/entities/Place" },
+      "description": "Published Tetouan places and Medina landmarks."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "User ratings and reviews for places (document ID is placeId_userId)."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CategoryConfig" },
+      "description": "Admin-managed categories."
+    },
+    "/languages/{langCode}": {
+      "schema": { "$ref": "#/entities/LanguageConfig" },
+      "description": "Admin-managed languages."
+    },
+    "/partner_plans/{planId}": {
+      "schema": { "$ref": "#/entities/PartnerPlan" },
+      "description": "Business subscription and sponsored listing tiers."
+    },
+    "/app_ratings/{userId}": {
+      "schema": { "$ref": "#/entities/AppRating" },
+      "description": "User ratings and optional feedback for the app itself (doc ID equals user UID)."
+    },
+    "/visitors/{userId}": {
+      "schema": { "$ref": "#/entities/VisitorRecord" },
+      "description": "Per-user visit tracking record used to prevent duplicate unique-visitor counting."
+    },
+    "/app_stats/{statsDocId}": {
+      "schema": { "$ref": "#/entities/AppStats" },
+      "description": "Public aggregate visitor counters stored under the single document 'public'."
+    }
+  }
+}
